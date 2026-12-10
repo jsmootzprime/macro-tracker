@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Macros">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Macro Tracker</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#9aa3b2; --accent:#4f8cff; --up:#2ecc71; --same:#f1c40f; --down:#e74c3c;
+          --kcal:#4f8cff; --p:#2ecc71; --c:#f1c40f; --f:#e67e22; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); -webkit-text-size-adjust:100%; }
+  main { max-width:820px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { margin:0 0 4px; font-size:26px; } h2 { font-size:18px; margin:0 0 12px; } h3 { font-size:15px; margin:14px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .sub { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  button, select, input, textarea { font:inherit; color:var(--text); background:#11141a; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  input, select, textarea { font-size:16px; }
+  input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
+  button { cursor:pointer; min-height:40px; } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.ghost { background:transparent; } button.tiny { padding:4px 10px; font-size:13px; min-height:32px; }
+  button.danger { background:var(--down); border-color:var(--down); color:#fff; }
+  button:disabled { opacity:.5; }
+  .muted { color:var(--muted); font-size:13px; }
+  .warn { color:var(--same); } .bad { color:var(--down); } .good { color:var(--up); }
+  .syncbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 12px; margin-bottom:14px; font-size:13px; color:var(--muted); }
+  .syncbar .ok { color:var(--up); } .syncbar .warn { color:var(--same); }
+  .syncbar button { padding:6px 10px; font-size:14px; }
+  .date-row .date-label { display:flex; align-items:center; gap:8px; flex:1 1 180px; min-width:0; }
+  .date-row input[type=date] { min-height:44px; min-width:0; flex:1 1 auto; }
+  .date-row #todayBtn { min-height:44px; padding:8px 14px; white-space:nowrap; flex:0 0 auto; }
+  .date-row select { min-height:44px; }
+  .bars { display:grid; gap:12px; }
+  .bar-head { display:flex; justify-content:space-between; gap:8px; font-size:14px; margin-bottom:4px; }
+  .bar-head b { font-variant-numeric:tabular-nums; }
+  .bar { height:12px; background:#11141a; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .bar > i { display:block; height:100%; width:0; border-radius:999px; transition:width .25s; }
+  .bar.over > i { background:var(--down) !important; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .tabs button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .pane[hidden] { display:none; }
+  .filebtn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:#11141a; cursor:pointer; font-weight:600; }
+  .filebtn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .filebtn input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  #photoPreview { max-width:100%; max-height:260px; border-radius:10px; border:1px solid var(--line); display:block; margin-top:10px; }
+  .full { width:100%; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
+  .grid2 label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
+  .grid2 input { width:100%; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; color:var(--muted); font-weight:500; font-size:12px; padding:4px 3px; }
+  td { padding:3px; vertical-align:top; }
+  .draft td input { width:100%; padding:8px 6px; }
+  .draft td.num { width:62px; } .draft td.del { width:40px; }
+  .draft .itemname { min-width:0; }
+  .draft .portion { margin-top:4px; font-size:14px; }
+  .totals-line { font-variant-numeric:tabular-nums; }
+  .meal { border-top:1px solid var(--line); padding:10px 0; }
+  .meal-head { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center; }
+  .meal ul { margin:6px 0 0; padding-left:18px; color:var(--muted); font-size:14px; }
+  .badge { font-size:12px; font-weight:600; padding:3px 8px; border-radius:999px; background:rgba(79,140,255,.15); color:var(--accent); }
+  .badge.low { background:rgba(231,76,60,.15); color:var(--down); } .badge.medium { background:rgba(241,196,15,.15); color:var(--same); } .badge.high { background:rgba(46,204,113,.15); color:var(--up); }
+  .del-confirm { display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .just-saved { outline:2px solid var(--accent); border-radius:10px; padding:10px; }
+  .hist-table td, .hist-table th { text-align:right; font-variant-numeric:tabular-nums; padding:6px 4px; }
+  .hist-table td:first-child, .hist-table th:first-child { text-align:left; }
+  .hist-table tr.avg td { border-top:1px solid var(--line); font-weight:700; }
+  .again { display:flex; justify-content:space-between; gap:8px; align-items:center; border-top:1px solid var(--line); padding:8px 0; }
+  .again .info { min-width:0; } .again .info b { display:block; overflow:hidden; text-overflow:ellipsis; }
+  .again .btns { display:flex; gap:6px; flex:0 0 auto; }
+  .product { background:#11141a; border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; }
+  #scanVideo { width:100%; max-height:280px; border-radius:10px; background:#000; margin-top:10px; object-fit:cover; }
+  .export-box { margin-top:10px; }
+  .export-box textarea { width:100%; min-height:140px; font:13px ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Macro Tracker</h1>
+  <div class="syncbar" id="syncBar"><span id="syncStatus">Saving on this device only.</span><button type="button" id="syncBtn">Sign in with Google</button></div>
+  <p class="sub">Snap a photo of your food (or scan a barcode, or type it in), check the numbers, then save it to a meal. Photo estimates are rough, usually within 20 to 30%; a note like "8 oz chicken" helps a lot.</p>
+
+  <div class="card">
+    <div class="row date-row">
+      <label class="muted date-label">Date <input type="date" id="dateIn"></label>
+      <button type="button" id="todayBtn">Today</button>
+      <select id="mealSel" aria-label="Meal">
+        <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="totalsTitle">Today</h2>
+    <div class="bars" id="bars"></div>
+    <p class="muted" style="margin:12px 0 0">Targets are suggestions you can change any time in <a href="#settings" style="color:var(--accent)">Settings</a>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Add food</h2>
+    <div class="tabs" id="addTabs">
+      <button type="button" data-pane="photo">📷 Photo</button>
+      <button type="button" data-pane="barcode">Barcode</button>
+      <button type="button" data-pane="manual">Manual</button>
+      <button type="button" data-pane="again">Log again</button>
+    </div>
+
+    <div class="pane" id="pane-photo">
+      <div class="row">
+        <label class="filebtn primary">Take photo<input type="file" id="photoCam" accept="image/*" capture="environment"></label>
+        <label class="filebtn">Choose from library<input type="file" id="photoLib" accept="image/*"></label>
+      </div>
+      <img id="photoPreview" alt="Food photo preview" hidden>
+      <div style="margin-top:10px"><input type="text" id="photoNote" class="full" placeholder='Optional note, e.g. "8 oz chicken, 1 cup rice"' autocomplete="off"></div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="primary" id="estimateBtn" disabled>Estimate macros</button>
+        <span class="muted" id="photoMsg"></span>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-barcode" hidden>
+      <div class="row">
+        <button type="button" class="primary" id="scanBtn">Scan with camera</button>
+        <label class="filebtn">Photo of barcode<input type="file" id="barcodePhoto" accept="image/*" capture="environment"></label>
+      </div>
+      <video id="scanVideo" playsinline muted hidden></video>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="barcodeIn" inputmode="numeric" placeholder="Or type the barcode number" autocomplete="off" style="flex:1 1 200px">
+        <button type="button" id="lookupBtn">Look up</button>
+      </div>
+      <p class="muted" id="barcodeMsg"></p>
+      <div id="productBox"></div>
+    </div>
+
+    <div class="pane" id="pane-manual" hidden>
+      <div class="grid2">
+        <label style="grid-column:1/-1">Food<input type="text" id="mName" placeholder="e.g. Greek yogurt" autocomplete="off"></label>
+        <label style="grid-column:1/-1">Portion<input type="text" id="mPortion" placeholder="e.g. 1 cup (227 g)" autocomplete="off"></label>
+        <label>Calories<input type="text" inputmode="decimal" id="mKcal" placeholder="kcal"></label>
+        <label>Protein (g)<input type="text" inputmode="decimal" id="mP" placeholder="g"></label>
+        <label>Carbs (g)<input type="text" inputmode="decimal" id="mC" placeholder="g"></label>
+        <label>Fat (g)<input type="text" inputmode="decimal" id="mF" placeholder="g"></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button type="button" class="primary" id="manualAdd">Add to meal</button><span class="muted" id="manualMsg"></span></div>
+    </div>
+
+    <div class="pane" id="pane-again" hidden>
+      <p class="muted" style="margin-top:0">Your recent meals. <b>Log</b> saves it to the date and meal picked above in one tap; <b>Edit first</b> lets you adjust it.</p>
+      <div id="againList"></div>
+    </div>
+  </div>
+
+  <div class="card" id="draftCard" hidden>
+    <h2 id="draftTitle">Review before saving</h2>
+    <div class="row" style="margin-bottom:8px"><input type="text" id="draftName" placeholder="Meal name (optional)" style="flex:1 1 200px" autocomplete="off"><span id="draftConf"></span></div>
+    <p class="muted" id="draftNote" hidden></p>
+    <table class="draft"><thead><tr><th>Food / portion</th><th>kcal</th><th>P</th><th>C</th><th>F</th><th></th></tr></thead><tbody id="draftRows"></tbody></table>
+    <div class="row" style="margin-top:8px"><button type="button" class="ghost tiny" id="draftAddRow">+ Add item</button></div>
+    <p class="totals-line" id="draftTotals"></p>
+    <div class="row">
+      <button type="button" class="primary" id="saveMeal">Save meal</button>
+      <button type="button" class="ghost" id="discardDraft">Discard</button>
+      <span class="muted" id="saveMsg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="dayTitle">Meals</h2>
+    <div id="dayMeals"></div>
+  </div>
+
+  <div class="card">
+    <h2>Last 7 days</h2>
+    <div id="week"></div>
+  </div>
+
+  <div class="card" id="settings">
+    <h2>Settings: daily targets</h2>
+    <p class="muted" style="margin-top:0">Suggested start for you: 2,200 kcal, 180 g protein, 70 g fat, and the rest (about 213 g) carbs. Change them to whatever you want.</p>
+    <div class="grid2">
+      <label>Calories<input type="text" inputmode="decimal" id="tKcal"></label>
+      <label>Protein (g)<input type="text" inputmode="decimal" id="tP"></label>
+      <label>Carbs (g)<input type="text" inputmode="decimal" id="tC"></label>
+      <label>Fat (g)<input type="text" inputmode="decimal" id="tF"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="primary" id="saveTargets">Save targets</button>
+      <button type="button" class="ghost tiny" id="fillCarbs">Set carbs to the rest of the calories</button>
+      <button type="button" class="ghost tiny" id="resetTargets">Use suggested</button>
+      <span class="muted" id="targetsMsg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Backup</h2>
+    <div class="row">
+      <button class="ghost tiny" id="exportBtn" type="button">Export data</button>
+      <label class="muted">Import <input type="file" id="importIn" accept="application/json,.json"></label>
+      <span class="muted" id="importMsg"></span>
+    </div>
+    <div id="exportBox" class="export-box"></div>
+  </div>
+</main>
+<script>
+const KEY = "macroTracker.v1";
+const DEL_KEY = KEY + ".deleted";
+const DRAFT_KEY = KEY + ".draft";
+const DEFAULT_TARGETS = { kcal: 2200, protein: 180, carbs: 213, fat: 70 };
+const MEALS = ["breakfast", "lunch", "dinner", "snack"];
+const MEAL_LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
+let storageOk = true;
+function loadJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { storageOk = false; return d; } }
+let records = loadJSON(KEY, []);
+let deletedIds = loadJSON(DEL_KEY, []);
+let draft = loadJSON(DRAFT_KEY, null);
+const writeLocal = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(records)); localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds)); storageOk = true; }
+  catch (e) { storageOk = false; }
+};
+const save = () => { writeLocal(); if (window.cloudPush) window.cloudPush(); };
+const saveDraft = () => { try { if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); else localStorage.removeItem(DRAFT_KEY); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today = () => ymd(new Date());
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"\u0026amp;","<":"\u0026lt;",">":"\u0026gt;",'"':"\u0026quot;"}[c]));
+const num = v => { const n = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(n) && n >= 0 ? n : 0; };
+const r0 = n => Math.round(n);
+const r1 = n => Math.round(n * 10) / 10;
+const newId = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+const fmtDate = d => new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+const meals = () => records.filter(x => x && x.type === "meal");
+const settingsRec = () => records.find(x => x && x.id === "settings");
+const targets = () => Object.assign({}, DEFAULT_TARGETS, (settingsRec() || {}).targets || {});
+function sumItems(items) {
+  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  (items || []).forEach(it => { t.kcal += num(it.kcal); t.protein += num(it.protein); t.carbs += num(it.carbs); t.fat += num(it.fat); });
+  return t;
+}
+function dayTotals(date) {
+  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, n: 0 };
+  meals().filter(m => m.date === date).forEach(m => { const s = sumItems(m.items); t.kcal += s.kcal; t.protein += s.protein; t.carbs += s.carbs; t.fat += s.fat; t.n++; });
+  return t;
+}
+const macroLine = t => `${r0(t.kcal)} kcal · P ${r0(t.protein)} · C ${r0(t.carbs)} · F ${r0(t.fat)}`;
+function defaultMeal() {
+  const h = new Date().getHours() + new Date().getMinutes() / 60;
+  if (h < 10.5) return "breakfast"; if (h < 15) return "lunch"; if (h >= 17 && h < 21.5) return "dinner"; return "snack";
+}
+
+// ---------- totals ----------
+function renderBars() {
+  const date = $("dateIn").value || today(), t = dayTotals(date), tg = targets();
+  $("totalsTitle").textContent = date === today() ? "Today" : fmtDate(date);
+  const rows = [["kcal", "Calories", "", "var(--kcal)"], ["protein", "Protein", " g", "var(--p)"], ["carbs", "Carbs", " g", "var(--c)"], ["fat", "Fat", " g", "var(--f)"]];
+  $("bars").innerHTML = rows.map(([k, label, unit, color]) => {
+    const goal = num(tg[k]), val = t[k], pct = goal ? Math.min(100, val / goal * 100) : 0;
+    const left = goal - val, over = goal && val > goal * 1.05 && k !== "protein";
+    const leftTxt = goal ? (left >= 0 ? `${r0(left)}${unit} left` : `${r0(-left)}${unit} over`) : "";
+    return `<div><div class="bar-head"><span>${label}</span><span><b>${r0(val)}</b> / ${r0(goal)}${unit} <span class="muted">${leftTxt}</span></span></div>
+      <div class="bar${over ? " over" : ""}"><i style="width:${pct}%;background:${color}"></i></div></div>`;
+  }).join("");
+}
+
+// ---------- day view ----------
+function renderDay() {
+  const date = $("dateIn").value || today();
+  const list = meals().filter(m => m.date === date);
+  $("dayTitle").textContent = "Meals · " + (date === today() ? "Today" : fmtDate(date));
+  if (!list.length) { $("dayMeals").innerHTML = '<p class="muted">Nothing logged for this day yet.</p>'; return; }
+  let html = "";
+  MEALS.forEach(type => {
+    const ms = list.filter(m => (m.meal || "snack") === type).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    if (!ms.length) return;
+    const tt = sumItems(ms.flatMap(m => m.items || []));
+    html += `<h3>${MEAL_LABEL[type]} <span style="text-transform:none;letter-spacing:0">· ${r0(tt.kcal)} kcal</span></h3>`;
+    html += ms.map(m => {
+      const s = sumItems(m.items);
+      return `<div class="meal" data-id="${esc(m.id)}"><div class="meal-head"><b>${esc(m.name || "Meal")}</b>
+        <span class="row" style="gap:6px">${m.source ? `<span class="badge">${esc(({ again: "repeat" })[m.source] || m.source)}</span>` : ""}
+        <button type="button" class="ghost tiny edit">Edit</button><button type="button" class="ghost tiny del">Delete</button></span></div>
+        <div class="muted totals-line">${macroLine(s)}</div>
+        <ul>${(m.items || []).map(it => `<li>${esc(it.name)}${it.portion ? " (" + esc(it.portion) + ")" : ""}: ${r0(num(it.kcal))} kcal, P ${r0(num(it.protein))} C ${r0(num(it.carbs))} F ${r0(num(it.fat))}</li>`).join("")}</ul></div>`;
+    }).join("");
+  });
+  $("dayMeals").innerHTML = html;
+  $("dayMeals").querySelectorAll(".meal").forEach(el => {
+    const id = el.dataset.id;
+    el.querySelector(".edit").onclick = () => {
+      const m = records.find(x => String(x.id) === id); if (!m) return;
+      draft = { id: m.id, createdAt: m.createdAt, date: m.date, meal: m.meal, name: m.name || "", source: m.source || "manual", note: m.note || "", confidence: m.confidence || "",
+        items: JSON.parse(JSON.stringify(m.items || [])) };
+      $("dateIn").value = m.date; $("mealSel").value = m.meal || "snack";
+      saveDraft(); renderDraft(); renderBars(); renderDay(); $("draftCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const del = el.querySelector(".del");
+    del.onclick = () => {
+      if (el.querySelector(".del-confirm")) return;
+      del.hidden = true;
+      const box = document.createElement("span");
+      box.className = "del-confirm";
+      box.innerHTML = `<span class="muted">Delete this meal?</span><button type="button" class="tiny danger yes">Delete</button><button type="button" class="tiny ghost no">Cancel</button>`;
+      del.parentElement.appendChild(box);
+      box.querySelector(".no").onclick = () => { box.remove(); del.hidden = false; };
+      box.querySelector(".yes").onclick = () => {
+        deletedIds.push(String(id));
+        records = records.filter(x => String(x.id) !== id);
+        save(); renderAll();
+      };
+    };
+  });
+}
+
+// ---------- last 7 days ----------
+function renderWeek() {
+  const end = new Date(), rows = [], tg = targets();
+  for (let i = 0; i < 7; i++) { const d = new Date(end); d.setDate(d.getDate() - i); rows.push(ymd(d)); }
+  const data = rows.map(d => ({ d, t: dayTotals(d) }));
+  const logged = data.filter(x => x.t.n);
+  const avg = k => logged.length ? logged.reduce((s, x) => s + x.t[k], 0) / logged.length : 0;
+  const cell = (v, k, has) => has ? `<td class="${k === "protein" ? (v >= num(tg.protein) * 0.95 ? "good" : "") : (k === "kcal" && v > num(tg.kcal) * 1.05 ? "bad" : "")}">${r0(v)}</td>` : `<td class="muted">-</td>`;
+  $("week").innerHTML = `<table class="hist-table"><thead><tr><th>Day</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th></tr></thead><tbody>
+    ${data.map(x => `<tr><td>${x.d === today() ? "Today" : fmtDate(x.d)}</td>${["kcal", "protein", "carbs", "fat"].map(k => cell(x.t[k], k, x.t.n)).join("")}</tr>`).join("")}
+    <tr class="avg"><td>Average${logged.length ? ` <span class="muted">(${logged.length} day${logged.length === 1 ? "" : "s"} logged)</span>` : ""}</td>${["kcal", "protein", "carbs", "fat"].map(k => logged.length ? `<td>${r0(avg(k))}</td>` : `<td class="muted">-</td>`).join("")}</tr>
+    <tr><td class="muted">Target</td>${["kcal", "protein", "carbs", "fat"].map(k => `<td class="muted">${r0(num(tg[k]))}</td>`).join("")}</tr>
+  </tbody></table>`;
+}
+
+// ---------- settings ----------
+function renderTargets(force) {
+  const tg = targets(), ids = { tKcal: "kcal", tP: "protein", tC: "carbs", tF: "fat" };
+  Object.entries(ids).forEach(([id, k]) => { const el = $(id); if (force || document.activeElement !== el) el.value = r0(num(tg[k])); });
+}
+function setTargets(t) {
+  const rec = { id: "settings", type: "settings", targets: t, updatedAt: Date.now() };
+  records = records.filter(x => x.id !== "settings"); records.push(rec);
+  save(); renderAll(); renderTargets(true);
+}
+$("saveTargets").onclick = () => {
+  const t = { kcal: num($("tKcal").value), protein: num($("tP").value), carbs: num($("tC").value), fat: num($("tF").value) };
+  if (!t.kcal) { $("targetsMsg").textContent = "Enter a calorie target."; return; }
+  setTargets(t); $("targetsMsg").textContent = "Saved.";
+};
+$("fillCarbs").onclick = () => {
+  const c = Math.max(0, (num($("tKcal").value) - num($("tP").value) * 4 - num($("tF").value) * 9) / 4);
+  $("tC").value = r0(c); $("targetsMsg").textContent = "Carbs filled in. Tap Save targets to keep it.";
+};
+$("resetTargets").onclick = () => { setTargets(Object.assign({}, DEFAULT_TARGETS)); $("targetsMsg").textContent = "Back to the suggested targets."; };
+
+// ---------- draft (review before saving) ----------
+function startDraft(source, extra) {
+  if (!draft) draft = { id: null, name: "", source, note: "", confidence: "", items: [] };
+  if (draft.items.length === 0) draft.source = source;
+  else if (draft.source !== source) draft.source = "mixed";
+  Object.assign(draft, extra || {});
+}
+function renderDraft() {
+  const card = $("draftCard");
+  if (!draft) { card.hidden = true; return; }
+  card.hidden = false;
+  $("draftTitle").textContent = draft.id ? "Edit meal" : "Review before saving";
+  $("draftName").value = draft.name || "";
+  $("draftConf").innerHTML = draft.confidence ? `<span class="badge ${esc(draft.confidence)}">AI confidence: ${esc(draft.confidence)}</span>` : "";
+  const n = $("draftNote"); n.hidden = !draft.aiNote; n.textContent = draft.aiNote || "";
+  $("draftRows").innerHTML = draft.items.map((it, i) => `<tr data-i="${i}">
+    <td class="itemname"><input data-f="name" value="${esc(it.name)}" placeholder="Food" aria-label="Food name"><input class="portion" data-f="portion" value="${esc(it.portion || "")}" placeholder="portion" aria-label="Portion"></td>
+    <td class="num"><input data-f="kcal" inputmode="decimal" value="${esc(r0(num(it.kcal)))}" aria-label="Calories"></td>
+    <td class="num"><input data-f="protein" inputmode="decimal" value="${esc(r1(num(it.protein)))}" aria-label="Protein grams"></td>
+    <td class="num"><input data-f="carbs" inputmode="decimal" value="${esc(r1(num(it.carbs)))}" aria-label="Carb grams"></td>
+    <td class="num"><input data-f="fat" inputmode="decimal" value="${esc(r1(num(it.fat)))}" aria-label="Fat grams"></td>
+    <td class="del"><button type="button" class="ghost tiny rm" aria-label="Remove item">✕</button></td></tr>`).join("") ||
+    `<tr><td colspan="6" class="muted">No items yet. Add one below.</td></tr>`;
+  $("draftRows").querySelectorAll(".rm").forEach(b => b.onclick = () => {
+    draft.items.splice(+b.closest("tr").dataset.i, 1); saveDraft(); renderDraft();
+  });
+  renderDraftTotals();
+}
+function renderDraftTotals() { if (draft) $("draftTotals").textContent = "Meal total: " + macroLine(sumItems(draft.items)); }
+$("draftRows").addEventListener("input", e => {
+  const inp = e.target, tr = inp.closest("tr"); if (!draft || !tr || !inp.dataset.f) return;
+  const it = draft.items[+tr.dataset.i]; if (!it) return;
+  it[inp.dataset.f] = ["name", "portion"].includes(inp.dataset.f) ? inp.value : num(inp.value);
+  saveDraft(); renderDraftTotals();
+});
+$("draftRows").addEventListener("focusin", e => { const i = e.target; if (i.inputMode === "decimal") setTimeout(() => { try { i.select(); } catch (err) {} }, 0); });
+$("draftName").oninput = () => { if (draft) { draft.name = $("draftName").value; saveDraft(); } };
+$("draftAddRow").onclick = () => { startDraft("manual"); draft.items.push({ name: "", portion: "", kcal: 0, protein: 0, carbs: 0, fat: 0 }); saveDraft(); renderDraft();
+  const rows = $("draftRows").querySelectorAll("tr"); const last = rows[rows.length - 1]; if (last) last.querySelector("input").focus(); };
+$("discardDraft").onclick = () => {
+  const row = $("discardDraft").parentElement;
+  if (row.querySelector(".del-confirm")) return;
+  const box = document.createElement("span"); box.className = "del-confirm";
+  box.innerHTML = `<span class="muted">Throw this away?</span><button type="button" class="tiny danger yes">Discard</button><button type="button" class="tiny ghost no">Keep</button>`;
+  row.appendChild(box);
+  box.querySelector(".no").onclick = () => box.remove();
+  box.querySelector(".yes").onclick = () => { draft = null; saveDraft(); renderDraft(); };
+};
+function cleanItems(items) {
+  return (items || []).map(it => ({ name: String(it.name || "").trim() || "Food", portion: String(it.portion || "").trim(),
+    kcal: r0(num(it.kcal)), protein: r1(num(it.protein)), carbs: r1(num(it.carbs)), fat: r1(num(it.fat)) }))
+    .filter(it => it.kcal || it.protein || it.carbs || it.fat || it.name !== "Food");
+}
+function autoName(items) { const n = items.map(i => i.name).filter(Boolean); return n.length > 2 ? n.slice(0, 2).join(", ") + " +" + (n.length - 2) : n.join(", "); }
+function saveMealRecord(base) {
+  const items = cleanItems(base.items);
+  if (!items.length) return null;
+  const now = Date.now();
+  const rec = { id: base.id || newId(), type: "meal", date: $("dateIn").value || today(), meal: $("mealSel").value,
+    name: (base.name || "").trim() || autoName(items), items, source: base.source || "manual", note: base.note || "",
+    confidence: base.confidence || "", createdAt: base.createdAt || now, updatedAt: now };
+  records = records.filter(x => String(x.id) !== String(rec.id)); records.push(rec);
+  deletedIds = deletedIds.filter(d => d !== String(rec.id));
+  save();
+  return rec;
+}
+$("saveMeal").onclick = () => {
+  if (!draft) return;
+  draft.name = $("draftName").value;
+  const rec = saveMealRecord(draft);
+  if (!rec) { $("saveMsg").textContent = "Add at least one food first."; return; }
+  draft = null; saveDraft(); renderDraft(); renderAll();
+  $("saveMsg").textContent = "";
+  flashSaved(rec.id);
+};
+function flashSaved(id) {
+  const el = document.querySelector(`.meal[data-id="${CSS.escape(String(id))}"]`);
+  if (el) { el.classList.add("just-saved"); el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.classList.remove("just-saved"), 2500); }
+  if (!storageOk) $("saveMsg").textContent = "Saved on this screen, but this browser won't keep it. Open it in Safari and add it to your Home Screen.";
+}
+
+// ---------- tabs ----------
+function showPane(name) {
+  document.querySelectorAll("#addTabs button").forEach(b => b.classList.toggle("active", b.dataset.pane === name));
+  document.querySelectorAll(".pane").forEach(p => p.hidden = p.id !== "pane-" + name);
+  if (name !== "barcode") stopScan();
+  if (name === "again") renderAgain();
+}
+document.querySelectorAll("#addTabs button").forEach(b => b.onclick = () => showPane(b.dataset.pane));
+
+// ---------- photo ----------
+let photoB64 = null;
+function resizeImage(file, max = 1024, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Couldn't read that photo.")); };
+    img.src = url;
+  });
+}
+async function onPhoto(e) {
+  const f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  $("photoMsg").textContent = "Preparing photo…";
+  try {
+    const dataUrl = await resizeImage(f);
+    photoB64 = dataUrl.split(",")[1];
+    $("photoPreview").src = dataUrl; $("photoPreview").hidden = false;
+    $("estimateBtn").disabled = false; $("photoMsg").textContent = "Add a note if you know the amounts, then tap Estimate.";
+  } catch (err) { $("photoMsg").textContent = err.message; }
+}
+$("photoCam").onchange = onPhoto; $("photoLib").onchange = onPhoto;
+function aiErrorText(err) {
+  const m = String((err && (err.message || err.code)) || err || "");
+  if (/terms of service|TOS_REQUIRED|has not been used|is disabled|API_NOT|SERVICE_DISABLED|api-not-enabled|PERMISSION_DENIED|403/i.test(m))
+    return "Photo estimates aren't switched on yet in Firebase (AI Logic needs a one-time setup). Barcode and manual entry work now.";
+  if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return "The free AI limit is used up for now. Try again later, or enter it manually.";
+  if (/app.?check/i.test(m)) return "Security check failed (App Check). Reload the page and try again.";
+  if (/Failed to fetch|NetworkError|network|offline/i.test(m)) return "Couldn't reach the AI service. Check your connection; manual entry works offline.";
+  return "Couldn't estimate this one: " + m.slice(0, 160);
+}
+$("estimateBtn").onclick = async () => {
+  if (!photoB64) return;
+  if (!window.macroAI) {
+    $("photoMsg").textContent = window.macroAIError ? "The AI tools didn't load (" + window.macroAIError + "). Barcode and manual entry still work." : "AI is still loading, try again in a second.";
+    return;
+  }
+  const btn = $("estimateBtn"); btn.disabled = true;
+  $("photoMsg").innerHTML = '<span class="spinner"></span>Estimating…';
+  try {
+    const res = await window.macroAI.estimate(photoB64, $("photoNote").value.trim());
+    const items = (res.items || []).map(it => ({ name: it.name, portion: it.portion || "", kcal: num(it.kcal), protein: num(it.protein_g), carbs: num(it.carbs_g), fat: num(it.fat_g) }));
+    if (!items.length) { $("photoMsg").textContent = "No food found in that photo. Try another angle or add a note."; return; }
+    startDraft("photo");
+    draft.items.push(...items);
+    if (!draft.name && res.meal_name) draft.name = res.meal_name;
+    draft.confidence = res.confidence || "";
+    draft.note = $("photoNote").value.trim();
+    draft.aiNote = res.notes || "";
+    saveDraft(); renderDraft();
+    $("photoMsg").textContent = "Done. Check the numbers below, fix anything, then Save meal.";
+    $("photoNote").value = ""; photoB64 = null; $("photoPreview").hidden = true;
+    $("draftCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    console.warn(err);
+    $("photoMsg").textContent = aiErrorText(err);
+  } finally { btn.disabled = !photoB64; }
+};
+
+// ---------- barcode (Open Food Facts) ----------
+let scanStream = null, scanTimer = null, detectorP = null;
+function getDetector() {
+  if (!detectorP) detectorP = (async () => {
+    const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"];
+    if ("BarcodeDetector" in window) {
+      try { const sup = await window.BarcodeDetector.getSupportedFormats(); return new window.BarcodeDetector({ formats: formats.filter(f => sup.includes(f)) }); } catch (e) { /* fall through */ }
+    }
+    // iPhone Safari has no BarcodeDetector: load a small open-source stand-in (MIT, ZXing based)
+    const mod = await import("https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/ponyfill/+esm");
+    return new mod.BarcodeDetector({ formats });
+  })();
+  detectorP.catch(() => { detectorP = null; });
+  return detectorP;
+}
+function stopScan() {
+  clearTimeout(scanTimer); scanTimer = null;
+  if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  const v = $("scanVideo"); v.hidden = true; v.srcObject = null;
+  $("scanBtn").textContent = "Scan with camera";
+}
+$("scanBtn").onclick = async () => {
+  if (scanStream) { stopScan(); return; }
+  $("barcodeMsg").textContent = "Starting camera…";
+  try {
+    const det = await getDetector();
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    const v = $("scanVideo"); v.srcObject = scanStream; v.hidden = false; await v.play();
+    $("scanBtn").textContent = "Stop camera"; $("barcodeMsg").textContent = "Point the camera at the barcode.";
+    const tick = async () => {
+      if (!scanStream) return;
+      try {
+        const codes = await det.detect(v);
+        if (codes && codes.length) { const code = codes[0].rawValue; stopScan(); $("barcodeIn").value = code; lookup(code); return; }
+      } catch (e) { /* keep trying */ }
+      scanTimer = setTimeout(tick, 250);
+    };
+    tick();
+  } catch (err) {
+    stopScan();
+    $("barcodeMsg").textContent = "Camera scan isn't available here (" + (err && err.name || "error") + "). Use Photo of barcode, or type the number.";
+  }
+};
+$("barcodePhoto").onchange = async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+  $("barcodeMsg").textContent = "Reading barcode…";
+  try {
+    const det = await getDetector();
+    const img = new Image(); const url = URL.createObjectURL(f);
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const codes = await det.detect(img); URL.revokeObjectURL(url);
+    if (!codes.length) { $("barcodeMsg").textContent = "Couldn't find a barcode in that photo. Get closer and try again, or type the number."; return; }
+    $("barcodeIn").value = codes[0].rawValue; lookup(codes[0].rawValue);
+  } catch (err) { $("barcodeMsg").textContent = "Couldn't read that photo. Type the number instead."; }
+};
+$("lookupBtn").onclick = () => lookup($("barcodeIn").value);
+$("barcodeIn").addEventListener("keydown", e => { if (e.key === "Enter") lookup($("barcodeIn").value); });
+let product = null;
+async function lookup(code) {
+  code = String(code || "").replace(/\D/g, "");
+  if (code.length < 6) { $("barcodeMsg").textContent = "That barcode looks too short."; return; }
+  $("barcodeMsg").innerHTML = '<span class="spinner"></span>Looking up ' + code + "…"; $("productBox").innerHTML = "";
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity`);
+    const j = await r.json();
+    if (!j || j.status !== 1 || !j.product) { $("barcodeMsg").textContent = "Not found in Open Food Facts. Enter it manually."; return; }
+    const p = j.product, n = p.nutriments || {};
+    const kcal100 = n["energy-kcal_100g"] != null ? num(n["energy-kcal_100g"]) : num(n["energy_100g"]) / 4.184;
+    product = { code, name: [p.brands && p.brands.split(",")[0].trim(), p.product_name].filter(Boolean).join(" ") || "Packaged food " + code,
+      serving: p.serving_size || "", servingG: num(p.serving_quantity),
+      per100: { kcal: kcal100, protein: num(n.proteins_100g), carbs: num(n.carbohydrates_100g), fat: num(n.fat_100g) } };
+    $("barcodeMsg").textContent = "";
+    renderProduct();
+  } catch (err) { $("barcodeMsg").textContent = "Couldn't reach Open Food Facts (" + (err.message || "network") + "). Enter it manually."; }
+}
+function productAmount() {
+  const amt = num($("pAmt").value), unit = $("pUnit").value;
+  const grams = unit === "serving" ? amt * (product.servingG || 100) : amt;
+  const f = grams / 100, p = product.per100;
+  return { grams, item: { name: product.name, portion: unit === "serving" ? `${amt} serving${amt === 1 ? "" : "s"} (${r0(grams)} g)` : `${r0(grams)} g`,
+    kcal: p.kcal * f, protein: p.protein * f, carbs: p.carbs * f, fat: p.fat * f } };
+}
+function renderProduct() {
+  const p = product, hasServ = p.servingG > 0;
+  $("productBox").innerHTML = `<div class="product"><b>${esc(p.name)}</b>
+    <div class="muted">Per 100 g: ${r0(p.per100.kcal)} kcal · P ${r1(p.per100.protein)} · C ${r1(p.per100.carbs)} · F ${r1(p.per100.fat)}${hasServ ? ` · Serving: ${esc(p.serving || r0(p.servingG) + " g")}` : ""}</div>
+    <div class="row" style="margin-top:8px"><input id="pAmt" inputmode="decimal" value="${hasServ ? 1 : 100}" style="width:90px">
+      <select id="pUnit">${hasServ ? '<option value="serving">servings</option>' : ""}<option value="g">grams</option></select>
+      <span class="muted totals-line" id="pCalc"></span></div>
+    <div class="row" style="margin-top:8px"><button type="button" class="primary" id="pAdd">Add to meal</button></div></div>`;
+  const calc = () => { $("pCalc").textContent = "= " + macroLine(productAmount().item); };
+  $("pAmt").oninput = calc; $("pUnit").onchange = calc; calc();
+  $("pAdd").onclick = () => { startDraft("barcode"); draft.items.push(productAmount().item); saveDraft(); renderDraft(); $("productBox").innerHTML = ""; product = null; $("barcodeIn").value = "";
+    $("barcodeMsg").textContent = "Added. Scan another or save the meal below."; $("draftCard").scrollIntoView({ behavior: "smooth", block: "start" }); };
+}
+
+// ---------- manual ----------
+$("manualAdd").onclick = () => {
+  const name = $("mName").value.trim();
+  const it = { name, portion: $("mPortion").value.trim(), kcal: num($("mKcal").value), protein: num($("mP").value), carbs: num($("mC").value), fat: num($("mF").value) };
+  if (!name && !it.kcal) { $("manualMsg").textContent = "Enter at least a food name or calories."; return; }
+  if (!it.kcal) it.kcal = it.protein * 4 + it.carbs * 4 + it.fat * 9;
+  startDraft("manual"); draft.items.push(it); saveDraft(); renderDraft();
+  ["mName", "mPortion", "mKcal", "mP", "mC", "mF"].forEach(id => $(id).value = "");
+  $("manualMsg").textContent = "Added. Add more or save the meal below.";
+};
+
+// ---------- log again ----------
+function recentMeals() {
+  const seen = new Set(), out = [];
+  [...meals()].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0)).forEach(m => {
+    const k = (m.name || "").toLowerCase() + "|" + r0(sumItems(m.items).kcal);
+    if (seen.has(k) || out.length >= 15) return; seen.add(k); out.push(m);
+  });
+  return out;
+}
+function renderAgain() {
+  const list = recentMeals();
+  if (!list.length) { $("againList").innerHTML = '<p class="muted">Meals you save will show up here for quick repeats.</p>'; return; }
+  $("againList").innerHTML = list.map(m => `<div class="again" data-id="${esc(m.id)}"><div class="info"><b>${esc(m.name || "Meal")}</b>
+    <span class="muted">${macroLine(sumItems(m.items))} · last ${m.date === today() ? "today" : fmtDate(m.date)}</span></div>
+    <div class="btns"><button type="button" class="primary tiny log">Log</button><button type="button" class="ghost tiny ed">Edit first</button></div></div>`).join("");
+  $("againList").querySelectorAll(".again").forEach(el => {
+    const m = records.find(x => String(x.id) === el.dataset.id);
+    el.querySelector(".log").onclick = () => {
+      const rec = saveMealRecord({ name: m.name, items: JSON.parse(JSON.stringify(m.items)), source: "again" });
+      renderAll(); flashSaved(rec.id);
+    };
+    el.querySelector(".ed").onclick = () => {
+      draft = { id: null, name: m.name || "", source: "again", note: "", confidence: "", items: JSON.parse(JSON.stringify(m.items || [])) };
+      saveDraft(); renderDraft(); $("draftCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+  });
+}
+
+// ---------- export / import ----------
+function isIOSLike() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || window.navigator.standalone === true;
+}
+async function exportData(items, filename) {
+  const json = JSON.stringify(items, null, 2);
+  const box = $("exportBox");
+  const showCopy = () => {
+    box.innerHTML = `<p class="muted">Copy this backup of ${filename} (or select all and share it):</p>
+      <textarea id="exportText" readonly></textarea>
+      <div class="row" style="margin-top:8px"><button type="button" class="tiny primary" id="copyExport">Copy</button>
+      <button type="button" class="tiny ghost" id="hideExport">Hide</button><span class="muted" id="copyMsg"></span></div>`;
+    const ta = box.querySelector("#exportText"); ta.value = json;
+    box.querySelector("#copyExport").onclick = async () => {
+      ta.select();
+      try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(json); else document.execCommand("copy"); box.querySelector("#copyMsg").textContent = "Copied."; }
+      catch (e) { box.querySelector("#copyMsg").textContent = "Select the text and copy it."; }
+    };
+    box.querySelector("#hideExport").onclick = () => { box.innerHTML = ""; };
+  };
+  try {
+    if (navigator.share && typeof File !== "undefined") {
+      const file = new File([json], filename, { type: "application/json" });
+      const payload = { files: [file], title: filename };
+      if (!navigator.canShare || navigator.canShare(payload)) { await navigator.share(payload); return; }
+    }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  if (!isIOSLike()) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = filename; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return;
+  }
+  showCopy();
+}
+$("exportBtn").onclick = () => exportData(records, "macros-" + today() + ".json");
+$("importIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) f.text().then(t => {
+  // Import adds to what's already here (it never wipes meals on other devices)
+  let incoming; try { incoming = JSON.parse(t); } catch (err) { $("importMsg").textContent = "That file isn't a valid export."; return; }
+  if (!Array.isArray(incoming)) { $("importMsg").textContent = "That file isn't a valid export."; return; }
+  const byId = new Map(records.map(x => [String(x.id), x])); let n = 0;
+  incoming.forEach((x, i) => {
+    if (!x || (x.type !== "meal" && x.type !== "settings")) return;
+    if (x.id == null) x.id = newId() + i;
+    const cur = byId.get(String(x.id));
+    if (!cur || (x.updatedAt || 0) >= (cur.updatedAt || 0)) { byId.set(String(x.id), x); n++; }
+    deletedIds = deletedIds.filter(d => d !== String(x.id));
+  });
+  records = [...byId.values()]; save(); renderAll(); renderTargets(true);
+  $("importMsg").textContent = `Imported ${n} record${n === 1 ? "" : "s"}.`;
+}); };
+
+// ---------- wiring ----------
+function renderAll() { renderBars(); renderDay(); renderWeek(); renderTargets(); if (!$("pane-again").hidden) renderAgain(); }
+function setDateToToday() {
+  const el = $("dateIn"); el.value = today();
+  el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+}
+$("todayBtn").onclick = setDateToToday;
+$("dateIn").addEventListener("change", () => { renderBars(); renderDay(); });
+$("dateIn").addEventListener("input", () => { renderBars(); renderDay(); });
+$("dateIn").value = today();
+$("mealSel").value = defaultMeal();
+showPane("photo");
+renderAll(); renderTargets(true); renderDraft();
+if (!storageOk) $("saveMsg").textContent = "This browser isn't saving between visits. Open it in Safari and add it to your Home Screen.";
+
+// Hooks for firebase-sync.js (cross-device sync). Without it, everything stays local.
+window.trackerStore = {
+  docName: "macros",
+  get: () => ({ items: records, deleted: deletedIds }),
+  set: state => { records = state.items; deletedIds = state.deleted; writeLocal(); renderAll(); }
+};
+</script>
+<script type="module">
+// Photo estimates through Firebase AI Logic (Gemini Developer API, free tier). Photos are sent for the estimate and never stored.
+const V = "13.4.0";
+const firebaseConfig = {
+  apiKey: "AIzaSyAWdAIOHZ0rnXyQdqfyRn-CEWyF8DjZX7E",
+  authDomain: "workout-tracker-js-14dd2.firebaseapp.com",
+  projectId: "workout-tracker-js-14dd2",
+  storageBucket: "workout-tracker-js-14dd2.firebasestorage.app",
+  messagingSenderId: "93791520259",
+  appId: "1:93791520259:web:e558eff0e4a6c8b7b6f036"
+};
+// Fill in a reCAPTCHA Enterprise site key here once App Check is registered in the Firebase console.
+const APP_CHECK_SITE_KEY = "";
+const MODELS = ["gemini-3.8-flash", "gemini-flash-latest"];
+try {
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const { getAI, getGenerativeModel, GoogleAIBackend, Schema } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-ai.js`);
+  // Separate named app so it never collides with the sync module's default app.
+  const app = initializeApp(firebaseConfig, "macro-ai");
+  if (APP_CHECK_SITE_KEY) {
+    const ac = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
+    ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  }
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  const schema = Schema.object({
+    properties: {
+      meal_name: Schema.string({ description: "Short name for the whole plate, e.g. 'Chicken, rice and broccoli'" }),
+      items: Schema.array({ items: Schema.object({ properties: {
+        name: Schema.string(),
+        portion: Schema.string({ description: "Estimated amount in household units and grams, e.g. '1 cup (185 g)'" }),
+        kcal: Schema.number(), protein_g: Schema.number(), carbs_g: Schema.number(), fat_g: Schema.number()
+      } }) }),
+      confidence: Schema.enumString({ enum: ["low", "medium", "high"] }),
+      notes: Schema.string({ description: "One short sentence on assumptions, e.g. cooking oil or hidden sauces" })
+    },
+    optionalProperties: ["notes"]
+  });
+  const PROMPT = "You are a sports nutrition assistant. Identify each distinct food or drink in the photo. " +
+    "For each one, estimate the portion (household units plus grams) and the calories (kcal), protein, carbohydrate and fat in grams for that portion, using typical USDA values. " +
+    "Include likely cooking oil, butter or sauce as its own item when it is visible or very likely. " +
+    "If the user's note gives amounts or ingredients, trust the note over the photo. " +
+    "If no food is visible, return an empty items list with low confidence. Round kcal to whole numbers and grams to one decimal.";
+  let working = null;
+  async function run(modelName, parts) {
+    const model = getGenerativeModel(ai, { model: modelName, generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2 } });
+    const result = await model.generateContent(parts);
+    return JSON.parse(result.response.text());
+  }
+  window.macroAI = {
+    get model() { return working || MODELS[0]; },
+    async estimate(base64Jpeg, note) {
+      const parts = [{ text: PROMPT + (note ? "\nUser note: " + note : "") }, { inlineData: { mimeType: "image/jpeg", data: base64Jpeg } }];
+      let lastErr;
+      for (const m of working ? [working] : MODELS) {
+        try { const out = await run(m, parts); working = m; return out; }
+        catch (e) { lastErr = e; if (!/not found|404|is not supported|unknown model/i.test(String(e && e.message))) throw e; }
+      }
+      throw lastErr;
+    }
+  };
+} catch (e) {
+  window.macroAIError = String((e && e.message) || e).slice(0, 120);
+  console.warn("AI Logic didn't load", e);
+}
+</script>
+<script type="module" src="firebase-sync.js?v=1"></script>
+</body>
+</html>
