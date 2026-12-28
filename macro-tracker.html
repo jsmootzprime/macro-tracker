@@ -476,6 +476,8 @@ function aiErrorText(err) {
   const m = String((err && (err.message || err.code)) || err || "");
   if (/terms of service|TOS_REQUIRED|has not been used|is disabled|API_NOT|SERVICE_DISABLED|api-not-enabled|PERMISSION_DENIED|403/i.test(m))
     return "Photo estimates aren't switched on yet in Firebase (AI Logic needs a one-time setup). Barcode and manual entry work now.";
+  if (/overloaded|GEMINI_DEVELOPER_OVERLOADED|503|unavailable/i.test(m)) return "Google's AI service is busy right now. Wait a minute and try again, or enter it manually.";
+  if (/timeout|timed out/i.test(m)) return "The AI took too long to answer. Try again, or enter it manually.";
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return "The free AI limit is used up for now. Try again later, or enter it manually.";
   if (/app.?check/i.test(m)) return "Security check failed (App Check). Reload the page and try again.";
   if (/Failed to fetch|NetworkError|network|offline/i.test(m)) return "Couldn't reach the AI service. Check your connection; manual entry works offline.";
@@ -505,7 +507,9 @@ $("estimateBtn").onclick = async () => {
     $("draftCard").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
     console.warn(err);
+    const detail = err && err.macroDetail ? err.macroDetail : String((err && err.message) || err || "").slice(0, 160);
     $("photoMsg").textContent = aiErrorText(err);
+    if (detail) { const d = document.createElement("div"); d.className = "muted"; d.style.fontSize = "11px"; d.textContent = "Details: " + detail; $("photoMsg").appendChild(d); }
   } finally { btn.disabled = !photoB64; }
 };
 
@@ -731,7 +735,11 @@ const firebaseConfig = {
 };
 // reCAPTCHA Enterprise site key for App Check (public by design).
 const APP_CHECK_SITE_KEY = "6LfR-VIuAAAAALbVFRd4Vpg27eH1GLZ33df2kj7w";
-const MODELS = ["gemini-3.8-flash", "gemini-flash-latest"];
+// Order matters: on the free tier the Flash-Lite models have much larger daily limits (about 500/day)
+// than gemini-3.8-flash (about 20/day), and 3.8-flash has been returning 429 "overloaded".
+// gemini-2.5-flash-lite is no longer available to new users (404).
+const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"];
+const MODEL_TIMEOUT_MS = 45000;
 try {
   const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
   const { getAI, getGenerativeModel, GoogleAIBackend, Schema } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-ai.js`);
@@ -762,19 +770,41 @@ try {
     "If no food is visible, return an empty items list with low confidence. Round kcal to whole numbers and grams to one decimal.";
   let working = null;
   async function run(modelName, parts) {
-    const model = getGenerativeModel(ai, { model: modelName, generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2 } });
+    const model = getGenerativeModel(ai, { model: modelName, generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2 } },
+      { timeout: MODEL_TIMEOUT_MS });
     const result = await model.generateContent(parts);
     return JSON.parse(result.response.text());
+  }
+  // Short technical summary of one failure, e.g. "gemini-3.8-flash 429 GEMINI_DEVELOPER_OVERLOADED"
+  function failSummary(modelName, e) {
+    const m = String((e && e.message) || e || "");
+    const status = (m.match(/\[(\d{3})\s*\]/) || [])[1] || "";
+    const reason = (m.match(/"reason":"([A-Z_]+)"/) || [])[1] || "";
+    const extra = !status ? (/timeout/i.test(m) ? "timeout" : /JSON|Unexpected token/i.test(m) ? "bad JSON" : m.slice(0, 60)) : "";
+    return [modelName, status, reason, extra].filter(Boolean).join(" ");
+  }
+  // Try the next model when this one is missing, out of quota, overloaded, timing out, or returns unusable output.
+  function shouldFallback(e) {
+    const m = String((e && e.message) || e || "");
+    if (e instanceof SyntaxError) return true;
+    return /not found|404|is not supported|unknown model|no longer available|429|quota|RESOURCE_EXHAUSTED|overloaded|503|500|unavailable|internal error|timeout|timed out/i.test(m);
   }
   window.macroAI = {
     get model() { return working || MODELS[0]; },
     async estimate(base64Jpeg, note) {
       const parts = [{ text: PROMPT + (note ? "\nUser note: " + note : "") }, { inlineData: { mimeType: "image/jpeg", data: base64Jpeg } }];
-      let lastErr;
-      for (const m of working ? [working] : MODELS) {
+      // Start with the model that worked last time, then the rest of the list.
+      const order = working ? [working, ...MODELS.filter(x => x !== working)] : MODELS;
+      const failures = []; let lastErr;
+      for (const m of order) {
         try { const out = await run(m, parts); working = m; return out; }
-        catch (e) { lastErr = e; if (!/not found|404|is not supported|unknown model/i.test(String(e && e.message))) throw e; }
+        catch (e) {
+          lastErr = e; failures.push(failSummary(m, e));
+          if (!shouldFallback(e)) break;
+        }
       }
+      if (working && failures.length) working = null;
+      try { lastErr.macroDetail = failures.join("; "); } catch (e) {}
       throw lastErr;
     }
   };
