@@ -76,6 +76,19 @@
   #scanVideo { width:100%; max-height:280px; border-radius:10px; background:#000; margin-top:10px; object-fit:cover; }
   .export-box { margin-top:10px; }
   .export-box textarea { width:100%; min-height:140px; font:13px ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .fav-toggle { width:100%; display:flex; justify-content:space-between; align-items:center; min-height:44px; margin-top:4px; font-weight:600; }
+  .fav-toggle .chev { color:var(--muted); transition:transform .15s; }
+  .fav-toggle[aria-expanded=true] .chev { transform:rotate(90deg); }
+  #favPanel { margin-top:8px; }
+  #favPanel[hidden], #favForm[hidden] { display:none; }
+  .fav { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding:6px 0; }
+  .fav-log { flex:1 1 auto; min-width:0; text-align:left; background:#11141a; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:48px; }
+  .fav-log b { display:block; overflow-wrap:anywhere; }
+  .fav-log .muted { display:block; font-variant-numeric:tabular-nums; }
+  .fav-log.added { border-color:var(--up); }
+  .fav-x { flex:0 0 auto; padding:6px 10px; }
+  .fav-added { color:var(--up); font-weight:600; font-size:13px; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--up); color:#06210f; font-weight:700; padding:10px 18px; border-radius:999px; z-index:50; box-shadow:0 4px 16px rgba(0,0,0,.4); }
   .spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-right:6px; }
   @keyframes spin { to { transform:rotate(360deg); } }
 </style>
@@ -154,6 +167,28 @@
       <p class="muted" style="margin-top:0">Your recent meals. <b>Log</b> saves it to the date and meal picked above in one tap; <b>Edit first</b> lets you adjust it.</p>
       <div id="againList"></div>
     </div>
+
+    <div class="fav-folder" style="margin-top:14px">
+      <button type="button" class="fav-toggle" id="favToggle" aria-expanded="false" aria-controls="favPanel">
+        <span>★ Favorites <span id="favCount" class="muted"></span></span><span class="chev" aria-hidden="true">▸</span>
+      </button>
+      <div id="favPanel" hidden>
+        <p class="muted" style="margin:4px 0 2px">Tap a favorite to log it to the date and meal picked above.</p>
+        <div id="favList"></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="ghost tiny" id="favAddBtn">+ Add favorite</button><span class="fav-added" id="favMsg"></span></div>
+        <div id="favForm" hidden style="margin-top:8px">
+          <div class="grid2">
+            <label style="grid-column:1/-1">Food<input type="text" id="fvName" placeholder="e.g. Protein shake" autocomplete="off"></label>
+            <label style="grid-column:1/-1">Portion<input type="text" id="fvPortion" placeholder="e.g. 1 scoop" autocomplete="off"></label>
+            <label>Calories<input type="text" inputmode="decimal" id="fvKcal" placeholder="kcal"></label>
+            <label>Protein (g)<input type="text" inputmode="decimal" id="fvP" placeholder="g"></label>
+            <label>Carbs (g)<input type="text" inputmode="decimal" id="fvC" placeholder="g"></label>
+            <label>Fat (g)<input type="text" inputmode="decimal" id="fvF" placeholder="g"></label>
+          </div>
+          <div class="row" style="margin-top:8px"><button type="button" class="primary tiny" id="fvSave">Save favorite</button><button type="button" class="ghost tiny" id="fvCancel">Cancel</button></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="card" id="draftCard" hidden>
@@ -212,6 +247,10 @@ const KEY = "macroTracker.v1";
 const DEL_KEY = KEY + ".deleted";
 const DRAFT_KEY = KEY + ".draft";
 const DEFAULT_TARGETS = { kcal: 2200, protein: 180, carbs: 213, fat: 70 };
+// Favorites that ship with the app. When Jeremy sends his usual foods in chat, add them here as
+// { id: "fav-...", name: "...", portion: "...", kcal: 0, protein: 0, carbs: 0, fat: 0 }.
+// Keep each id stable: a default Jeremy removes is remembered by its id (removedDefaultIds).
+const DEFAULT_FAVORITES = [];
 const MEALS = ["breakfast", "lunch", "dinner", "snack"];
 const MEAL_LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 let storageOk = true;
@@ -283,7 +322,7 @@ function renderDay() {
     html += ms.map(m => {
       const s = sumItems(m.items);
       return `<div class="meal" data-id="${esc(m.id)}"><div class="meal-head"><b>${esc(m.name || "Meal")}</b>
-        <span class="row" style="gap:6px">${m.source ? `<span class="badge">${esc(({ again: "repeat" })[m.source] || m.source)}</span>` : ""}
+        <span class="row" style="gap:6px">${m.source ? `<span class="badge">${esc(({ again: "repeat", favorite: "favorite" })[m.source] || m.source)}</span>` : ""}
         <button type="button" class="ghost tiny edit">Edit</button><button type="button" class="ghost tiny del">Delete</button></span></div>
         <div class="muted totals-line">${macroLine(s)}</div>
         <ul>${(m.items || []).map(it => `<li>${esc(it.name)}${it.portion ? " (" + esc(it.portion) + ")" : ""}: ${r0(num(it.kcal))} kcal, P ${r0(num(it.protein))} C ${r0(num(it.carbs))} F ${r0(num(it.fat))}</li>`).join("")}</ul></div>`;
@@ -690,7 +729,7 @@ $("importIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""
   if (!Array.isArray(incoming)) { $("importMsg").textContent = "That file isn't a valid export."; return; }
   const byId = new Map(records.map(x => [String(x.id), x])); let n = 0;
   incoming.forEach((x, i) => {
-    if (!x || (x.type !== "meal" && x.type !== "settings")) return;
+    if (!x || (x.type !== "meal" && x.type !== "settings" && x.type !== "favorites")) return;
     if (x.id == null) x.id = newId() + i;
     const cur = byId.get(String(x.id));
     if (!cur || (x.updatedAt || 0) >= (cur.updatedAt || 0)) { byId.set(String(x.id), x); n++; }
@@ -700,8 +739,97 @@ $("importIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""
   $("importMsg").textContent = `Imported ${n} record${n === 1 ? "" : "s"}.`;
 }); };
 
+// ---------- favorites ----------
+// Stored as one reserved record { id: "favorites", type: "favorites", items: [...], removedDefaultIds: [...] }.
+// Like "settings", it has no type "meal", so meals() (day view, 7-day table, log again) never counts it.
+const favoritesRec = () => records.find(x => x && x.id === "favorites");
+function allFavorites() {
+  const rec = favoritesRec() || {};
+  const removed = new Set((rec.removedDefaultIds || []).map(String));
+  const out = new Map();
+  DEFAULT_FAVORITES.forEach(f => { if (f && f.id != null && !removed.has(String(f.id))) out.set(String(f.id), f); });
+  (rec.items || []).forEach(f => { if (f && f.id != null && !removed.has(String(f.id))) out.set(String(f.id), f); });
+  return [...out.values()];
+}
+function writeFavorites(items, removedDefaultIds) {
+  const rec = { id: "favorites", type: "favorites", items, removedDefaultIds, updatedAt: Date.now() };
+  records = records.filter(x => !(x && x.id === "favorites")); records.push(rec);
+  deletedIds = deletedIds.filter(d => d !== "favorites");
+  save();
+}
+let favOpen = false; // always collapsed on page load
+function renderFavorites() {
+  const list = allFavorites();
+  $("favCount").textContent = "(" + list.length + ")";
+  $("favPanel").hidden = !favOpen;
+  $("favToggle").setAttribute("aria-expanded", favOpen ? "true" : "false");
+  if (!favOpen) return;
+  $("favList").innerHTML = list.length ? list.map(f => `<div class="fav" data-id="${esc(f.id)}">
+      <button type="button" class="fav-log" aria-label="Log ${esc(f.name)}">
+        <b>${esc(f.name)}</b>
+        <span class="muted">${f.portion ? esc(f.portion) + " · " : ""}${r0(num(f.kcal))} kcal · P ${r1(num(f.protein))} · C ${r1(num(f.carbs))} · F ${r1(num(f.fat))}</span>
+      </button>
+      <button type="button" class="ghost tiny fav-x" aria-label="Remove ${esc(f.name)}">✕</button>
+    </div>`).join("")
+    : '<p class="muted" id="favEmpty">No favorites yet — add one below or send them in chat.</p>';
+  $("favList").querySelectorAll(".fav").forEach(el => {
+    const f = list.find(x => String(x.id) === el.dataset.id);
+    el.querySelector(".fav-log").onclick = () => logFavorite(f, el.querySelector(".fav-log"));
+    const x = el.querySelector(".fav-x");
+    x.onclick = () => {
+      if (el.querySelector(".del-confirm")) return;
+      x.hidden = true;
+      const box = document.createElement("span"); box.className = "del-confirm";
+      box.innerHTML = `<button type="button" class="tiny danger yes">Remove</button><button type="button" class="tiny ghost no">Cancel</button>`;
+      el.appendChild(box);
+      box.querySelector(".no").onclick = () => { box.remove(); x.hidden = false; };
+      box.querySelector(".yes").onclick = () => removeFavorite(String(f.id));
+    };
+  });
+}
+function removeFavorite(id) {
+  const rec = favoritesRec() || {};
+  const items = (rec.items || []).filter(f => String(f.id) !== id);
+  const removed = [...new Set([...(rec.removedDefaultIds || []).map(String)])];
+  if (DEFAULT_FAVORITES.some(f => String(f.id) === id) && !removed.includes(id)) removed.push(id);
+  writeFavorites(items, removed);
+  renderFavorites();
+}
+function showToast(text) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = text;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 1600);
+}
+function logFavorite(f, btn) {
+  const item = { name: f.name, portion: f.portion || "", kcal: num(f.kcal), protein: num(f.protein), carbs: num(f.carbs), fat: num(f.fat) };
+  const rec = saveMealRecord({ name: f.name, items: [item], source: "favorite" });
+  if (!rec) return;
+  renderAll();
+  const mealName = MEAL_LABEL[rec.meal] || rec.meal;
+  showToast("Added " + f.name + " to " + mealName.toLowerCase());
+  $("favMsg").textContent = "Added!";
+  setTimeout(() => { if ($("favMsg").textContent === "Added!") $("favMsg").textContent = ""; }, 1600);
+  if (btn) { btn.classList.add("added"); setTimeout(() => btn.classList.remove("added"), 1200); }
+}
+$("favToggle").onclick = () => { favOpen = !favOpen; if (!favOpen) $("favForm").hidden = true; renderFavorites(); };
+$("favAddBtn").onclick = () => { $("favForm").hidden = !$("favForm").hidden; if (!$("favForm").hidden) $("fvName").focus(); };
+$("fvCancel").onclick = () => { $("favForm").hidden = true; };
+$("fvSave").onclick = () => {
+  const name = $("fvName").value.trim();
+  const f = { id: "fav-" + newId(), name, portion: $("fvPortion").value.trim(), kcal: num($("fvKcal").value), protein: num($("fvP").value), carbs: num($("fvC").value), fat: num($("fvF").value) };
+  if (!name) { $("favMsg").textContent = "Enter a food name."; return; }
+  if (!f.kcal) f.kcal = f.protein * 4 + f.carbs * 4 + f.fat * 9;
+  const rec = favoritesRec() || {};
+  writeFavorites([...(rec.items || []), f], (rec.removedDefaultIds || []));
+  ["fvName", "fvPortion", "fvKcal", "fvP", "fvC", "fvF"].forEach(id => $(id).value = "");
+  $("favForm").hidden = true;
+  renderFavorites();
+  $("favMsg").textContent = "Saved.";
+  setTimeout(() => { if ($("favMsg").textContent === "Saved.") $("favMsg").textContent = ""; }, 1600);
+};
+
 // ---------- wiring ----------
-function renderAll() { renderBars(); renderDay(); renderWeek(); renderTargets(); if (!$("pane-again").hidden) renderAgain(); }
+function renderAll() { renderBars(); renderDay(); renderWeek(); renderTargets(); if (!$("pane-again").hidden) renderAgain(); renderFavorites(); }
 function setDateToToday() {
   const el = $("dateIn"); el.value = today();
   el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
