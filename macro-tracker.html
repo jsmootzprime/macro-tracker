@@ -250,7 +250,17 @@ const DEFAULT_TARGETS = { kcal: 2200, protein: 180, carbs: 213, fat: 70 };
 // Favorites that ship with the app. When Jeremy sends his usual foods in chat, add them here as
 // { id: "fav-...", name: "...", portion: "...", kcal: 0, protein: 0, carbs: 0, fat: 0 }.
 // Keep each id stable: a default Jeremy removes is remembered by its id (removedDefaultIds).
-const DEFAULT_FAVORITES = [];
+const DEFAULT_FAVORITES = [
+  {
+    id: 'fav-morning-protein-shake',
+    name: 'Morning Protein Shake',
+    portion: '225g FAGE 2%, 125g egg whites, 2 scoops whey',
+    kcal: 377,
+    protein: 66,
+    carbs: 10,
+    fat: 7,
+  },
+];
 const MEALS = ["breakfast", "lunch", "dinner", "snack"];
 const MEAL_LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 let storageOk = true;
